@@ -174,7 +174,7 @@ int ufr_posix_socket_srv_recv(link_t* link) {
     // ll_shr_t* shr = link->gtw_shr;
 
     // Read the requisition
-    int ret1 = 0;
+    // int ret1 = 0;
     // do {
         ufr_log_ini(link, "reading the message");
         if ( !message_write_from_fd(&request->message, request->sockfd) ) {
@@ -182,7 +182,8 @@ int ufr_posix_socket_srv_recv(link_t* link) {
         }
 
         if ( link->dcr_api != NULL ) {
-            ret1 = link->dcr_api->recv_cb(link, request->message.ptr, request->message.size);
+            // ret1 = link->dcr_api->recv_cb(link, request->message.ptr, request->message.size);
+            link->dcr_api->recv_cb(link, request->message.ptr, request->message.size);
         }
 
     // } while ( ret1 == -2 );

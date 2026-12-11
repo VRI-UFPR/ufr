@@ -816,14 +816,14 @@ int ufr_gtw_memory_new(link_t* link, int type);
 // ============================================================================
 
 // Meta on Item of Package
-const char* ufr_meta_item_mime(const link_t* link);
-int ufr_meta_item_nbytes(const link_t* link);
-int ufr_meta_item_nitems(const link_t* link);
+const char* ufr_meta_item_mime(link_t* link);
+int ufr_meta_item_nbytes(link_t* link);
+int ufr_meta_item_nitems(link_t* link);
 
 // Meta on Package
-const char* ufr_meta_pack_mime(const link_t* link);
-int ufr_meta_pack_nbytes(const link_t* link);
-int ufr_meta_pack_nitems(const link_t* link);
+const char* ufr_meta_pack_mime(link_t* link);
+int ufr_meta_pack_nbytes(link_t* link);
+int ufr_meta_pack_nitems(link_t* link);
 
 // const char* ufr_meta_pack_peername(const link_t* link);*
 

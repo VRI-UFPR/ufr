@@ -130,7 +130,8 @@ int ufr_zmq_recv(link_t* link) {
     // read the message
     ll_obj_t* local = link->gtw_obj;
     const int timeout_ms = 500;
-    const int rc = zmq_setsockopt(local->socket, ZMQ_RCVTIMEO, &timeout_ms, sizeof(timeout_ms));
+    // const int rc = zmq_setsockopt(local->socket, ZMQ_RCVTIMEO, &timeout_ms, sizeof(timeout_ms));
+    zmq_setsockopt(local->socket, ZMQ_RCVTIMEO, &timeout_ms, sizeof(timeout_ms));
 
     while (1) {
         // If is OK

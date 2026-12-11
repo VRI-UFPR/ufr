@@ -172,6 +172,8 @@ int ufr_zmq_cmd_connect(link_t* link) {
     // set timeout
     const int time = 30000; //ufr_args_geti(args, "@timeout", 30000);
     zmq_setsockopt(socket, ZMQ_RCVTIMEO, &time, sizeof(time));
+
+    return UFR_OK;
 }
 
 static

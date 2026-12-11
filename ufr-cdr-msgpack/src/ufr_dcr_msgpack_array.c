@@ -64,6 +64,7 @@ int ufr_dcr_msgpack_array_recv_cb(link_t* link, char* pack_data, size_t pack_nby
     return UFR_OK;
 }
 
+/*
 static
 char ufr_dcr_msgpack_array_get_type(link_t* link) {
     ll_decoder_t* decoder = link->dcr_obj;
@@ -125,6 +126,7 @@ int ufr_dcr_msgpack_array_get_nbytes(link_t* link) {
             return 0;
     }
 }
+*/
 
 /*
 static
@@ -159,6 +161,7 @@ int ufr_dcr_msgpack_array_get_nitems(link_t* link) {
 }
 */
 
+/*
 static
 uint8_t* ufr_dcr_msgpack_array_get_rawptr(link_t* link) {
     ll_decoder_t* decoder = link->dcr_obj;
@@ -167,6 +170,7 @@ uint8_t* ufr_dcr_msgpack_array_get_rawptr(link_t* link) {
     }
     return (uint8_t*) decoder->object.via.bin.ptr;
 }
+*/
 
 static
 int ufr_dcr_msgpack_array_get_raw(link_t* link, uint8_t* out_val, int maxlen) {

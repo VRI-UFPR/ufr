@@ -54,7 +54,7 @@ void* test1_subscriber(void* ptr) {
     link_t* link = ufr_subscriber("@new %p @host 127.0.0.1 @port 3000", ufr_gtw_zmq_new_topic);
 
     int a=0,b=0,c=0;
-    ufr_get(link, "^ %d %d %d", &a, &b, &c);
+    ufr_get(link, "> %d %d %d", &a, &b, &c);
     UFR_TEST_EQUAL_I32( a, 10 );
     UFR_TEST_EQUAL_I32( b, 20 );
     UFR_TEST_EQUAL_I32( c, 30 );

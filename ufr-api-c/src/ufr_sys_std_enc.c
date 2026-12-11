@@ -96,6 +96,7 @@ int ufr_enc_sys_put_u32(link_t* link, const uint32_t* val, int nitems) {
     ufr_buffer_t* buffer = (ufr_buffer_t*) link->enc_obj;
     for (; wrote<nitems; wrote++) {
         ufr_buffer_put_u32_as_str(buffer, val[wrote]);
+        ufr_buffer_put_chr(buffer, ' ');
     }
     return wrote;
 }
@@ -105,6 +106,7 @@ int ufr_enc_sys_put_i32(link_t* link, const int32_t* val, int nitems) {
     ufr_buffer_t* buffer = (ufr_buffer_t*) link->enc_obj;
     for (; wrote<nitems; wrote++) {
         ufr_buffer_put_i32_as_str(buffer, val[wrote]);
+        ufr_buffer_put_chr(buffer, ' ');
     }
     return wrote;
 }
@@ -114,6 +116,7 @@ int ufr_enc_sys_put_f32(link_t* link, const float* val, int nitems) {
     ufr_buffer_t* buffer = (ufr_buffer_t*) link->enc_obj;
     for (; wrote<nitems; wrote++) {
         ufr_buffer_put_f32_as_str(buffer, val[wrote]);
+        ufr_buffer_put_chr(buffer, ' ');
     }
     return wrote;
 }
@@ -123,6 +126,7 @@ int ufr_enc_sys_put_u64(link_t* link, const uint64_t* val, int nitems) {
     ufr_buffer_t* buffer = (ufr_buffer_t*) link->enc_obj;
     for (; wrote<nitems; wrote++) {
         ufr_buffer_put_u32_as_str(buffer, val[wrote]);
+        ufr_buffer_put_chr(buffer, ' ');
     }
     return wrote;
 }
@@ -132,6 +136,7 @@ int ufr_enc_sys_put_i64(link_t* link, const int64_t* val, int nitems) {
     ufr_buffer_t* buffer = (ufr_buffer_t*) link->enc_obj;
     for (; wrote<nitems; wrote++) {
         ufr_buffer_put_i32_as_str(buffer, val[wrote]);
+        ufr_buffer_put_chr(buffer, ' ');
     }
     return wrote;
 }
@@ -141,6 +146,7 @@ int ufr_enc_sys_put_f64(link_t* link, const double* val, int nitems) {
     ufr_buffer_t* buffer = (ufr_buffer_t*) link->enc_obj;
     for (; wrote<nitems; wrote++) {
         ufr_buffer_put_f32_as_str(buffer, (float) val[wrote]);
+        ufr_buffer_put_chr(buffer, ' ');
     }
     return wrote;
 }
@@ -152,6 +158,7 @@ int ufr_enc_sys_put_str(link_t* link, const char* val) {
         ufr_buffer_put_chr(buffer, '\"');
         copy_str_replacing_symbols(buffer, val, size);
         ufr_buffer_put_chr(buffer, '\"');
+        ufr_buffer_put_chr(buffer, ' ');
     } else {
         copy_str_replacing_symbols(buffer, val, size);
         ufr_buffer_put_chr(buffer, ' ');
@@ -195,10 +202,16 @@ int ufr_enc_sys_cmd_send(link_t* link) {
     return UFR_OK;
 }
 
+static
 int ufr_enc_sys_cmd_clear(link_t* link) {
     ufr_buffer_t* buffer = (ufr_buffer_t*) link->enc_obj;
     ufr_buffer_clear(buffer);
     return UFR_OK;
+}
+
+static
+int ufr_enc_sys_cmd_seek_str(link_t* link, const char* name) {
+    return -1;
 }
 
 ufr_enc_api_t ufr_enc_sys_api = {
@@ -229,7 +242,7 @@ ufr_enc_api_t ufr_enc_sys_api = {
     .cmd_send = ufr_enc_sys_cmd_send,
     .cmd_eof = NULL,
 
-    .cmd_seek_str = NULL
+    .cmd_seek_str = ufr_enc_sys_cmd_seek_str
 };
 
 // ============================================================================

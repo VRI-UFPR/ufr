@@ -9,7 +9,7 @@ int main() {
         if ( ufr_accept(server) ) {
             int code;
             char comando[1024];
-            const int res = ufr_get(server, "> %d %s\n", &code, comando);
+            ufr_get(server, "> %d %s\n", &code, comando);
             ufr_put(server, "%d\n\n", time_now);
             time_now += 1;
         }

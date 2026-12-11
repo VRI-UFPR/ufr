@@ -45,14 +45,14 @@ int main(int argc, char** argv) {
     while ( ufr_loop() ) {
         if ( ufr_accept(server) ) {
             int code;
-            char comando[1024];
-            const int res = ufr_get(server, "> %d\n", &code);
+            // char comando[1024];
+            ufr_get(server, "> %d\n", &code);
             if ( code == 1 ) {
                 ufr_put(server, "%d\n\n", 99);
             }
         }
 
-        if ( ufr_recv_async(&timer) ) {
+        if ( ufr_recv_async(timer) ) {
             for (int i=0; i<N; i++) {
                 if ( i == id ) continue;
                 is_process_ok(i);
