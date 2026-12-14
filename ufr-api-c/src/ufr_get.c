@@ -35,7 +35,169 @@
 #include "ufr.h"
 
 // ============================================================================
-//  GET
+//  Private Functions
+// ============================================================================
+
+int ufr_get_scalar(link_t* link, const Evento* evento, va_list list) {
+    int count = 0;
+
+    switch (evento->var) {
+        case TIPO_U8: {
+            uint8_t* val = va_arg(list, uint8_t*);
+            count = link->dcr_api->get_u8(link, val, 1);
+        }
+
+        case TIPO_U16: {
+            uint16_t* val = va_arg(list, uint16_t*);
+            count = link->dcr_api->get_u16(link, val, 1);
+        }
+
+        case TIPO_U32: {
+            uint32_t* val = va_arg(list, uint32_t*);
+            count = link->dcr_api->get_u32(link, val, 1);
+        } break;
+
+        case TIPO_U64: {
+            uint64_t* val = va_arg(list, uint64_t*);
+            count = link->dcr_api->get_u64(link, val, 1);
+        }
+
+        case TIPO_I8: {
+            int8_t* val = va_arg(list, int8_t*);
+            count = link->dcr_api->get_i8(link, val, 1);
+        } break;
+
+        case TIPO_I16: {
+            int16_t* val = va_arg(list, int16_t*);
+            count = link->dcr_api->get_i16(link, val, 1);
+        } break;
+
+        case TIPO_I32: {
+            int32_t* val = va_arg(list, int32_t*);
+            count = link->dcr_api->get_i32(link, val, 1);
+        } break;
+
+        case TIPO_I64: {
+            int64_t* val = va_arg(list, int64_t*);
+            count = link->dcr_api->get_i64(link, val, 1);
+        } break;
+
+        case TIPO_F32: {
+            float* val = va_arg(list, float*);
+            count = link->dcr_api->get_f32(link, val, 1);
+        } break;
+
+        case TIPO_F64: {
+            double* val = va_arg(list, double*);
+            count = link->dcr_api->get_f64(link, val, 1);
+        } break;
+
+        case TIPO_STR: {
+            char* str = va_arg(list, char*);
+            link->dcr_api->get_str(link, str, 1024);
+            count += 1;
+        } break;
+
+        default:
+            break;
+    }
+    return count;
+}
+
+int ufr_get_array(link_t* link, const Evento* evento, va_list list) {
+    int count = 0;
+
+    switch (evento->var) {
+        case TIPO_U8: {
+            uint8_t* arr_ptr = va_arg(list, uint8_t*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_u8(link, arr_ptr, arr_size);
+            count += 1;
+        }
+
+        case TIPO_U16: {
+            uint16_t* arr_ptr = va_arg(list, uint16_t*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_u16(link, arr_ptr, arr_size);
+            count += 1;
+        }
+
+        case TIPO_U32: {
+            uint32_t* arr_ptr = va_arg(list, uint32_t*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_u32(link, arr_ptr, arr_size);
+            count += 1;
+        } break;
+
+        case TIPO_U64: {
+            uint64_t* arr_ptr = va_arg(list, uint64_t*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_u64(link, arr_ptr, arr_size);
+            count += 1;
+        }
+
+        case TIPO_I8: {
+            int8_t* arr_ptr = va_arg(list, int8_t*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_i8(link, arr_ptr, arr_size);
+            count += 1;
+        } break;
+
+        case TIPO_I16: {
+            int16_t* arr_ptr = va_arg(list, int16_t*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_i16(link, arr_ptr, arr_size);
+            count += 1;
+        } break;
+
+        case TIPO_I32: {
+            int32_t* arr_ptr = va_arg(list, int32_t*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_i32(link, arr_ptr, arr_size);
+            count += 1;
+        } break;
+
+        case TIPO_I64: {
+            int64_t* arr_ptr = va_arg(list, int64_t*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_i64(link, arr_ptr, arr_size);
+            count += 1;
+        } break;
+
+        case TIPO_F32: {
+            int32_t* out_tam = NULL;
+            float* arr_ptr = va_arg(list, float*);
+            if (evento->tamanho[0] == -1) {
+                out_tam = va_arg(list, int32_t*);
+            }
+            const int32_t max_size = (evento->max_tamanho[0] == -1) ? va_arg(list, int32_t) : evento->max_tamanho[0];
+            const int count_array = ufr_get_arr_f32(link, arr_ptr, max_size);
+            if (evento->tamanho[0] == -1) {
+                *out_tam = count_array;
+            }
+            count += 1;
+        } break;
+
+        case TIPO_F64: {
+            double* arr_ptr = va_arg(list, double*);
+            const int32_t arr_size = (evento->tamanho[0] == -1) ? va_arg(list, int32_t) : evento->tamanho[0];
+            ufr_get_arr_f64(link, arr_ptr, arr_size);
+            count += 1;
+        } break;
+
+        case TIPO_STR: {
+            
+        } break;
+
+        default:
+            break;
+    }
+
+    return count;
+}
+
+// ============================================================================
+//  Get
 // ============================================================================
 
 int ufr_get_va(link_t* link, const char* format, va_list list) {
@@ -56,133 +218,45 @@ int ufr_get_va(link_t* link, const char* format, va_list list) {
             if ( link->dcr_api->get_str == NULL ) {
                 ufr_fatal(link, -1, "Function get_str is NULL");
             }
-            /*if ( link->state != UFR_STATE_GET ) {
-                ufr_log_error(link, -1, "Link is not in GET state");
-            }*/
         }
     } else {
         ufr_fatal(link, -1, "Link is NULL");
     }
 
-    int retval = 0;
-    while( format != NULL ) {	
-        const char type = *format;
-        format += 1;
-
-        if ( type == '\0' ) {
+    int cursor = 0;
+    int count = 0;
+    Evento evento; 
+    while (1) {
+        if ( ufr_parse_frase(format, &cursor, &evento) == false ) {
             break;
+        }
 
-        } else if ( type == '#' ) {
-            if ( ufr_accept(link) == false ) {
-                return ufr_error(link, -1, "Error to accept the connection");
-            }
+        if ( evento.tipo == EVENTO_VAR_SCALAR ) {
+            count += ufr_get_scalar(link, &evento, list);
 
-        } else if ( type == '^' || type == '\r' || type == '>' ) {
+        } else if ( evento.tipo == EVENTO_VAR_ARRAY ) {
+            count += ufr_get_array(link, &evento, list);
+
+        } else if ( evento.tipo == EVENTO_SEEK ) {
+            /*const int res = link->dcr_api->cmd_seek_str(link, evento.nome);
+            if ( res != UFR_OK ) {
+                ufr_warn(link, "Field %s is not valid", evento.nome);
+            }*/
+
+        } else if ( evento.tipo == EVENTO_RECV1 ) {
             if ( ufr_recv(link) == false ) {
                 return ufr_error(link, -1, "Error to receive data");
             }
+            count += 1;
 
-        } else if ( type == '\n' ) {
-            ufr_get_eof(link);
-
-        } else if ( type == '%' ) {
-            const char type = *format;
-            format += 1;
-
-            if ( type == '\0' ) {
-                break;
-
-            } else if ( type == '-' ) {
-                link->dcr_api->cmd_next(link);
-
-            } else if ( type == 'a' ) {
-                const char arr_type = *format;
-                format += 1;
-                if ( arr_type == '\0' ) {
-                    break;
-                }
-                
-                /*void* arr_ptr = va_arg(list, void*);
-                const size_t arr_maxlen = va_arg(list, size_t);
-                if ( arr_type == 'f' ) {
-                    ufr_get_af32(link, arr_ptr, arr_maxlen);
-                }*/
-
-            } else {
-                switch (type) {
-                    case 's': {
-                        char* buffer = va_arg(list, char*);
-                        buffer[0] = '\0';
-                        if ( link->dcr_api->get_str(link, buffer, 1024) >= 0 ) {
-                            retval += 1;
-                        }
-                    } break;
-
-                    case 'u': {
-                        uint32_t *val = va_arg(list, uint32_t*);
-                        if ( link->dcr_api->get_u32(link, val, 1) == 1 ) {
-                            retval += 1;
-                        }
-                    } break;
-
-                    case 'i':
-                    case 'd': {
-                        int32_t *val = va_arg(list, int32_t*);
-                        if ( link->dcr_api->get_i32(link, val, 1) == 1 ) {
-                            retval += 1;
-                        }
-                    } break;
-
-                    case 'l': {
-                        int64_t *val = va_arg(list, int64_t*);
-                        if ( link->dcr_api->get_i64(link, val, 1) == 1 ) {
-                            retval += 1;
-                        }
-                    } break;
-
-                    case 'f': {
-                        float* val = va_arg(list, float*);
-                        if ( link->dcr_api->get_f32(link, val, 1) == 1 ) {
-                            retval += 1;
-                        }
-                    } break;
-
-                    case 'g': {
-                        double* val = va_arg(list, double*);
-                        if ( link->dcr_api->get_f64(link, val, 1) == 1 ) {
-                            retval += 1;
-                        }
-                    } break;
-
-                    case 'p': {
-                        void** val = va_arg(list, void**);
-                        *val = link->dcr_api->get_ptr(link);
-                        if ( *val != NULL ) {
-                            retval += 1;
-                        }
-                    } break;
-
-                    case 'z': {
-                        char* buffer = va_arg(list, char*);
-                        buffer[0] = '\0';
-                        buffer[1] = '\0';
-                        if ( link->dcr_api->get_str(link, &buffer[1], 255) >= 0 ) {
-                            retval += 1;
-                            buffer[0] = (uint8_t) strlen(&buffer[1]);
-                        }
-                    } break;
-
-                    case '-': {
-                        link->dcr_api->cmd_next(link);
-                    } break;
-                }
-            }
+        } else {
+            break;
         }
-	}
 
-    // Success
-    return retval;
+    }
+    return count;
 }
+
 
 int ufr_get(link_t* link, const char* format, ...) {
     va_list list;
@@ -191,6 +265,7 @@ int ufr_get(link_t* link, const char* format, ...) {
     va_end(list);
     return retval;
 }
+
 
 void ufr_get_eof(link_t* link) {
     uint8_t count;
@@ -312,27 +387,113 @@ int ufr_get_bin(link_t* link, char** out_mime, char** out_data, int* out_nbytes)
 
 
 // Enter and Leave
-
-int ufr_get_enter(link_t* link) {
-    if (link->dcr_api->cmd_enter == NULL ) {
-        return ufr_error(link, 1, "Function enter in Decoder is NULL");
+int ufr_get_arr_u8(link_t* link, uint8_t buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
     }
-    return link->dcr_api->cmd_enter(link);
+    const int items_read = link->dcr_api->get_u8(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_u8 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
 }
 
-int ufr_get_leave(link_t* link) {
-    if (link->dcr_api->cmd_leave == NULL ) {
-        return ufr_error(link, 1, "Function leave in Decoder is NULL");
+int ufr_get_arr_i8(link_t* link, int8_t buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
     }
-    return link->dcr_api->cmd_leave(link);
+    const int items_read = link->dcr_api->get_i8(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_i8 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
 }
 
-int ufr_get_af32(link_t* link, float buffer[], int max_items) {
-    if (link->dcr_api->cmd_leave == NULL ) {
-        return ufr_error(link, 1, "Function leave in Decoder is NULL");
+int ufr_get_arr_u16(link_t* link, uint16_t buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
     }
+    const int items_read = link->dcr_api->get_u16(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_u16 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
+}
 
-    const int res1 = link->dcr_api->cmd_enter(link);
+int ufr_get_arr_i16(link_t* link, int16_t buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
+    }
+    const int items_read = link->dcr_api->get_i16(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_i16 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
+}
+
+int ufr_get_arr_u32(link_t* link, uint32_t buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
+    }
+    const int items_read = link->dcr_api->get_u32(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_u32 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
+}
+
+int ufr_get_arr_i32(link_t* link, int32_t buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
+    }
+    const int items_read = link->dcr_api->get_i32(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_i32 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
+}
+
+int ufr_get_arr_u64(link_t* link, uint64_t buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
+    }
+    const int items_read = link->dcr_api->get_u64(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_u64 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
+}
+
+int ufr_get_arr_i64(link_t* link, int64_t buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
+    }
+    const int items_read = link->dcr_api->get_i64(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_i64 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
+}
+
+
+int ufr_get_arr_f32(link_t* link, float buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
     if ( res1 != UFR_OK ) {
         return ufr_error(link, -1, "Error on Enter function");
     }
@@ -340,8 +501,162 @@ int ufr_get_af32(link_t* link, float buffer[], int max_items) {
     if ( items_read < 0 ) {
         return ufr_error(link, -1, "Error on get_f32 function");
     }
-    link->dcr_api->cmd_leave(link);
-
-
+    ufr_dcr_leave(link);
     return items_read;
+}
+
+int ufr_get_arr_f64(link_t* link, double buffer[], int max_items) {
+    const int res1 = ufr_dcr_enter(link);
+    if ( res1 != UFR_OK ) {
+        return ufr_error(link, -1, "Error on Enter function");
+    }
+    const int items_read = link->dcr_api->get_f64(link, buffer, max_items);
+    if ( items_read < 0 ) {
+        return ufr_error(link, -1, "Error on get_f64 function");
+    }
+    ufr_dcr_leave(link);
+    return items_read;
+}
+
+
+
+
+// ============================================================================
+//  POSIX
+// ============================================================================
+
+#define UFR_UFILE_STDOUT   0
+#define UFR_UFILE_STDIN    1
+#define UFR_UFILE_STDERR   2
+
+
+UFILE* g_files[4] = {NULL, NULL, NULL, NULL};
+
+int ufr_fprintf(UFILE* fd, const char* format, ...) {
+    va_list list;
+    va_start(list, format);
+    const int nitems = ufr_put_va(fd, format, list);
+    va_end(list);
+    return nitems;
+}
+
+int ufr_printf(const char* format, ...) {
+    if ( g_files[UFR_UFILE_STDOUT] == NULL ) {
+        ufr_stdout("@new posix:stdout @coder text");
+    }
+
+    va_list list;
+    va_start(list, format);
+    const int nitems = ufr_put_va(g_files[UFR_UFILE_STDOUT], format, list);
+    va_end(list);
+    return nitems;
+}
+
+
+int ufr_fscanf(UFILE* fd, const char* format, ...) {
+    va_list list;
+    va_start(list, format);
+    const int nitems = ufr_get_va(fd, format, list);
+    va_end(list);
+    return nitems;
+}
+
+int ufr_scanf(const char* format, ...) {
+    if ( g_files[UFR_UFILE_STDIN] == NULL ) {
+        ufr_stdin("@new posix:stdin @coder text");
+    }
+
+    va_list list;
+    va_start(list, format);
+    const int nitems = ufr_get_va(g_files[UFR_UFILE_STDIN], format, list);
+    va_end(list);
+    return nitems;
+}
+
+
+
+static
+int ufr_stdin_args(const char* format, const ufr_args_t* args) {
+    if ( g_files[UFR_UFILE_STDIN] != NULL ) {
+        ufr_close(g_files[UFR_UFILE_STDIN]);
+        g_files[UFR_UFILE_STDIN] = NULL;
+    }
+
+    // Open link
+    link_t* link = malloc(sizeof(link_t));
+    if ( link == NULL ) {
+        return -1;
+    }
+    ufr_subscriber_args(link, args);
+
+    // success
+    g_files[UFR_UFILE_STDIN] = link;
+    return UFR_OK;
+}
+
+int ufr_stdin(const char* format, ...) {
+    // load variable arguments to args
+    ufr_args_t args;
+    va_list list;
+    va_start(list, format);
+    ufr_args_load_from_va(&args, format, list);
+    va_end(list);
+
+    // 
+    return ufr_stdin_args(format, &args);
+}
+
+int ufr_stdin_env(const char* name) {
+    const char* text = getenv(name);
+    if ( text == NULL ){
+        ufr_fatal(NULL, 1, "Environment variable %s is not defined");
+    }
+
+    //
+    const ufr_args_t args = {.text=text};
+    return ufr_stdin_args(name, &args);
+}
+
+
+
+static
+int ufr_stdout_args(const char* format, const ufr_args_t* args) {
+    if ( g_files[UFR_UFILE_STDOUT] != NULL ) {
+        ufr_close(g_files[UFR_UFILE_STDOUT]);
+        g_files[UFR_UFILE_STDOUT] = NULL;
+    }
+
+    // Open link
+    link_t* link = malloc(sizeof(link_t));
+    if ( link == NULL ) {
+        return -1;
+    }
+    ufr_publisher_args(link, args);
+
+    // success
+    g_files[UFR_UFILE_STDOUT] = link;
+    return UFR_OK;
+}
+
+int ufr_stdout(const char* format, ...) {
+    // load variable arguments to args
+    ufr_args_t args;
+    va_list list;
+    va_start(list, format);
+    ufr_args_load_from_va(&args, format, list);
+    va_end(list);
+
+    // 
+    return ufr_stdout_args(format, &args);
+}
+
+int ufr_stdout_env(const char* name) {
+    const char* text = getenv(name);
+    if ( text == NULL ){
+        ufr_fatal(NULL, 1, "Environment variable %s is not defined");
+    }
+
+    //
+    const ufr_args_t args = {.text=text};
+    return ufr_stdout_args(name, &args);
 }

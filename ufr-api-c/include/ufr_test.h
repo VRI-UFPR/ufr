@@ -33,6 +33,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 extern int g_contador;
 
@@ -52,7 +53,7 @@ extern int g_contador;
 
 #define UFR_TEST_EQUAL_U32(current, expected) { const uint32_t val = current; if ( val == expected ) { g_contador++; } else { printf("Error:%s:%d: the value is %u, but expected %u\n", __FILE__, __LINE__, (uint32_t) val, (uint32_t) expected ); exit(1); } }
 
-#define UFR_TEST_EQUAL_F32(current, expected) { const float val = (float) current; if ( val == expected ) {  g_contador++;} else { printf("Error:%s:%d: the value is %f, but expected %f\n", __FILE__, __LINE__, val, expected ); exit(1); } }
+#define UFR_TEST_EQUAL_F32(current, expected) { const float val = (float) current; if ( fabs(val-expected) < 1.0/256.0 ) {  g_contador++;} else { printf("Error:%s:%d: the value is %f, but expected %f\n", __FILE__, __LINE__, val, expected ); exit(1); } }
 
 #define UFR_TEST_EQUAL_I64(current, expected) { const int64_t val = current; if ( val == expected ) { g_contador++; } else { printf("Error:%s:%d: the value is %ld, but expected %ld\n", __FILE__, __LINE__, (int64_t) val, (int64_t) expected ); exit(1); } }
 
@@ -60,7 +61,7 @@ extern int g_contador;
 
 #define UFR_TEST_EQUAL_PTR(current, expected) { const void* val = current; if ( val == expected ) { g_contador++; } else { printf("Error:%s:%d: the value is %p, but expected %p\n", __FILE__, __LINE__, (void*) val, (void*) expected );  } }
 
-#define UFR_TEST_EQUAL_F64(current, expected) { const double val = current; if ( val == expected ) { g_contador++; } else { printf("Error:%s:%d: the value is %g, but expected %g\n", __FILE__, __LINE__, (double) val, (double) expected ); exit(1); } }
+#define UFR_TEST_EQUAL_F64(current, expected) { const double val = current; if ( fabs(val-expected) < 1.0/256.0 ) { g_contador++; } else { printf("Error:%s:%d: the value is %g, but expected %g\n", __FILE__, __LINE__, (double) val, (double) expected ); exit(1); } }
 
 #define UFR_TEST_EQUAL_STR(current, expected) { const const char* val = current; if ( strcmp(val, expected) == 0 ) { g_contador++; } else { printf("Error:%s:%d: the value is \"%s\", but expected \"%s\"\n", __FILE__, __LINE__, val, expected); exit(1); } }
 

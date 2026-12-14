@@ -35,25 +35,25 @@
 //  Meta
 // ============================================================================
 
-const char* ufr_meta_item_mime(const link_t* link) {
+const char* ufr_meta_item_mime(link_t* link) {
     return link->dcr_api->meta_item_mime(link);
 }
 
-char ufr_meta_item_type(const link_t* link) {
+char ufr_meta_item_type(link_t* link) {
     return link->dcr_api->meta_item_type(link);
 }
 
-int ufr_meta_item_nbytes(const link_t* link) {
+int ufr_meta_item_nbytes(link_t* link) {
     return link->dcr_api->meta_item_nbytes(link);
 }
 
-int ufr_meta_item_nitems(const link_t* link) {
+int ufr_meta_item_nitems(link_t* link) {
     return link->dcr_api->meta_item_nitems(link);
 }
 
 
 
-const char* ufr_meta_pack_mime(const link_t* link) {
+const char* ufr_meta_pack_mime(link_t* link) {
     if ( link->dcr_api->meta_pack_mime == NULL ) {
         ufr_error(link, -1, "Function meta_pack_mime from decoder is NULL");
         return "";
@@ -61,11 +61,11 @@ const char* ufr_meta_pack_mime(const link_t* link) {
     return link->dcr_api->meta_pack_mime(link);
 }
 
-int ufr_meta_pack_nbytes(const link_t* link) {
+int ufr_meta_pack_nbytes(link_t* link) {
     return link->dcr_api->meta_pack_nbytes(link);
 }
 
-int ufr_meta_pack_nitems(const link_t* link) {
+int ufr_meta_pack_nitems(link_t* link) {
     return link->dcr_api->meta_pack_nitems(link);
 }
 

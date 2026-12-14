@@ -21,6 +21,7 @@ add_library(ufr SHARED
     ./src/ufr_args.c
     ./src/ufr_recv_linux.c
     ./src/ufr_meta.c
+    ./src/ufr_gtw_memory.c
     )
 
 target_compile_options(ufr PUBLIC -O3 -Wall -Wfloat-conversion)
@@ -29,6 +30,7 @@ target_link_libraries(ufr dl)
 install(TARGETS ufr DESTINATION lib)
 install(FILES ./include/ufr.h DESTINATION include)
 install(FILES ./include/ufr_cv.hpp DESTINATION include)
+install(FILES ./include/ufr_test.h DESTINATION include)
 
 # test
 if(BUILD_TESTS)

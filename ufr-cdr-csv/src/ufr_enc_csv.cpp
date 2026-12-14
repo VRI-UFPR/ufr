@@ -91,7 +91,6 @@ int ufr_enc_csv_put_u32(link_t* link, const uint32_t* val, int nitems) {
         for (; wrote<nitems; wrote++) {
             snprintf(buffer, sizeof(buffer), "%c%u", sep, val[wrote]);
             enc_obj->line += buffer;
-            wrote += 1;
         }
     }
 
@@ -117,7 +116,6 @@ int ufr_enc_csv_put_i32(link_t* link, const int32_t* val, int nitems) {
         for (; wrote<nitems; wrote++) {
             snprintf(buffer, sizeof(buffer), "%c%d", enc_obj->sep, val[wrote]);
             enc_obj->line += buffer;
-            wrote += 1;
         }
     }
 
@@ -144,6 +142,32 @@ int ufr_enc_csv_put_f32(link_t* link, const float* val, int nitems) {
         for (; wrote<nitems; wrote++) {
             snprintf(buffer, sizeof(buffer), "%c%f", sep, val[wrote]);
             enc_obj->line += buffer;
+        }
+    }
+
+    return wrote;
+}
+
+static
+int ufr_enc_csv_put_f64(link_t* link, const double* val, int nitems) {
+    int wrote = 0;
+    char buffer[32];
+    encoder_obj_t* enc_obj = (encoder_obj_t*) link->enc_obj;
+    const char sep = enc_obj->sep;
+
+    if ( nitems > 0 ) {
+        if ( enc_obj->line.size() == 0 ) {
+            snprintf(buffer, sizeof(buffer), "%lf", val[0]);
+            enc_obj->line += buffer;
+        } else {
+            snprintf(buffer, sizeof(buffer), "%c%lf", sep, val[0]);
+            enc_obj->line += buffer;
+        }
+        wrote += 1;
+
+        for (; wrote<nitems; wrote++) {
+            snprintf(buffer, sizeof(buffer), "%c%f", sep, val[wrote]);
+            enc_obj->line += buffer;
             wrote += 1;
         }
     }
@@ -151,6 +175,8 @@ int ufr_enc_csv_put_f32(link_t* link, const float* val, int nitems) {
     return wrote;
 }
 
+
+/*
 static
 int ufr_enc_csv_put_cmd(link_t* link, char cmd) {
     if ( cmd == '\n' ) {
@@ -163,6 +189,9 @@ int ufr_enc_csv_put_cmd(link_t* link, char cmd) {
     
     return ufr_error(link, -1, "Command invalid");
 }
+*/
+
+
 
 static
 int ufr_enc_csv_put_str(link_t* link, const char* val) {
@@ -178,7 +207,7 @@ int ufr_enc_csv_put_str(link_t* link, const char* val) {
     return 0;
 }
 
-int ufr_enc_csv_cmd_enter(link_t* link, size_t maxsize) {
+int ufr_enc_csv_cmd_enter(link_t* link, size_t) {
     encoder_obj_t* enc_obj = (encoder_obj_t*) link->enc_obj;
     if ( enc_obj->line.size() > 0 ) {
         enc_obj->line += enc_obj->sep;
@@ -197,9 +226,35 @@ int ufr_enc_csv_cmd_leave(link_t* link) {
     return UFR_OK;
 }
 
+static
+int ufr_enc_csv_cmd_send(link_t* link) {
+    encoder_obj_t* enc_obj = (encoder_obj_t*) link->enc_obj;
+    enc_obj->line += '\n';
+    ufr_write(link, enc_obj->line.c_str(), enc_obj->line.size());
+    enc_obj->line.clear();
+    return UFR_OK;
+}
+
+static
+int ufr_enc_csv_cmd_clear(link_t* link) {
+    encoder_obj_t* enc_obj = (encoder_obj_t*) link->enc_obj;
+    enc_obj->line.clear();
+    return UFR_OK;
+}
+
+int ufr_enc_csv_cmd_seek_str(link_t*, const char*) {
+    return UFR_OK;
+}
+
 ufr_enc_api_t ufr_enc_std_csv_api = {
     .init = ufr_enc_csv_init,
     .free = ufr_enc_csv_free,
+
+    .put_u8 = NULL,
+    .put_i8 = NULL,
+
+    .put_u16 = NULL,
+    .put_i16 = NULL,
 
     // 32 bits
     .put_u32 = ufr_enc_csv_put_u32,
@@ -209,10 +264,10 @@ ufr_enc_api_t ufr_enc_std_csv_api = {
     // 64 bits
     .put_u64 = NULL,
     .put_i64 = NULL,
-    .put_f64 = NULL,
+    .put_f64 = ufr_enc_csv_put_f64,
 
     // Single - 8 bits
-    .put_cmd = ufr_enc_csv_put_cmd,
+    // .put_cmd = ufr_enc_csv_put_cmd,
     .put_str = ufr_enc_csv_put_str,
     .put_raw = NULL,
     .put_bin = NULL,
@@ -221,9 +276,11 @@ ufr_enc_api_t ufr_enc_std_csv_api = {
     .cmd_enter = ufr_enc_csv_cmd_enter,
     .cmd_leave = ufr_enc_csv_cmd_leave,
     .cmd_next = NULL,
-    .cmd_clear = NULL,
-    .cmd_send = NULL,
-    .cmd_eof = NULL
+    .cmd_clear = ufr_enc_csv_cmd_clear,
+    .cmd_send = ufr_enc_csv_cmd_send,
+    .cmd_eof = NULL,
+
+    .cmd_seek_str = ufr_enc_csv_cmd_seek_str
 };
 
 // ============================================================================

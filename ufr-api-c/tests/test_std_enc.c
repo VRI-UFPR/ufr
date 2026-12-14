@@ -41,42 +41,34 @@
 // ============================================================================
 
 void test_simple() {
-    link_t link = ufr_publisher("@new %p @coder %p", ufr_gtw_posix_new_pipe, ufr_enc_sys_new_std);
+    // link_t* link = ufr_publisher("@new %p @coder %p", ufr_gtw_posix_new_pipe, ufr_enc_sys_new_std);
+
+    char buffer[1024];
+    link_t* link = ufr_publisher("@new %p @coder %p @buffer %p", 
+        ufr_gtw_memory_new, ufr_enc_sys_new_std, buffer);
 
     // test 1
     {
-        char buffer[128];
-        ufr_put(&link, "%d %d %d\n", 10, 20, 30);
-        UFR_TEST_TRUE( ufr_recv(&link) );
-        const int nbytes = ufr_read(&link, buffer, sizeof(buffer));
-        UFR_TEST_EQUAL_I32( nbytes, 9 );
-        buffer[nbytes] = '\0';
-        UFR_TEST_EQUAL_STR(buffer, "10 20 30\n");
+        ufr_put(link, "%d %d %d\n", 10, 20, 30);
+        UFR_TEST_EQUAL_U32 ( link->sent, 10 );
+        UFR_TEST_EQUAL_STR(buffer, "10 20 30 \n");
     }
 
     // test 2
-    /*{
-        char buffer[128];
-        ufr_put(&link, "%d %d %d\n", 30, 20, 10);
-        UFR_TEST_OK( ufr_recv(&link) );
-        int nbytes = ufr_read(&link, buffer, sizeof(buffer));
-        UFR_TEST_EQUAL_I32( nbytes, 9 );
-        buffer[nbytes] = '\0';
-        UFR_TEST_EQUAL_STR(buffer, "30 20 10\n");
-    }*/
+    {
+        ufr_put(link, "%d %d %d\n", 30, 20, 10);
+        UFR_TEST_EQUAL_U32 ( link->sent, 10 );
+        UFR_TEST_EQUAL_STR(buffer, "30 20 10 \n");
+    }
 
     // test 3
-    /*{
-        char buffer[128];
-        ufr_put(&link, "%s %d %d\n", "string com espaco", 8759834, -712345);
-        UFR_TEST_OK( ufr_recv(&link) );
-        int nbytes = ufr_read(&link, buffer, sizeof(buffer));
-        UFR_TEST_EQUAL_I32( nbytes, 36 );
-        buffer[nbytes] = '\0';
-        UFR_TEST_EQUAL_STR(buffer, "\"string com espaco\" 8759834 -712345\n");
-    }*/
+    {
+        ufr_put(link, "%s %d %d\n", "string com espaco", 8759834, -712345);
+        UFR_TEST_EQUAL_U32 ( link->sent, 37 );
+        UFR_TEST_EQUAL_STR(buffer, "\"string com espaco\" 8759834 -712345 \n");
+    }
 
-    ufr_close(&link);
+    ufr_close(link);
 }
 
 // ============================================================================

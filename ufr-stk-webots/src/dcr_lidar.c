@@ -1,3 +1,30 @@
+/* BSD 2-Clause License
+ * 
+ * Copyright (c) 2024, Visao Robotica e Imagem (VRI)
+ *  - Felipe Bombardelli <felipebombardelli@gmail.com>
+ * 
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ * 
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ * 
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
 // ============================================================================
 //  Header
 // ============================================================================
@@ -13,7 +40,7 @@
 #include "ufr_webots.h"
 
 typedef struct {
-    WbDeviceTag lidar;
+    WbDeviceTag tag_lidar;
     float const* range_ptr;
     uint16_t range_size;
 
@@ -25,16 +52,17 @@ typedef struct {
     uint16_t index2;
 } decoder_t;
 
-/*
-float angle_min
-float angle_max
-float angle_increment
-float time_increment
-float scan_time
-float range_min
-float range_max
-float[] ranges
-float[] intensities
+/* 
+Mensagem do Lidar no ROS
+0: float angle_min    
+1: float angle_max
+2: float angle_increment
+3: float time_increment
+4: float scan_time
+5: float range_min
+6: float range_max
+7: float[] ranges
+8: float[] intensities
 */
 
 // ============================================================================
@@ -73,9 +101,10 @@ int ufr_dcr_lidar_boot(link_t* link, const ufr_args_t* args) {
 
     // Open lidar
     const int time_step = ufr_gtw_webots_get_time_step();
-    dcr->lidar = wb_robot_get_device(dev_tag_name);
+    dcr->tag_lidar = wb_robot_get_device(dev_tag_name);
     dcr->range_size = 0;
-    wb_lidar_enable(dcr->lidar, time_step);
+    
+    wb_lidar_enable(dcr->tag_lidar, time_step);
 
     // success
     ufr_log(link, "Opened the device %s", dev_tag_name);
@@ -125,9 +154,13 @@ static
 int ufr_dcr_lidar_recv_cb(link_t* link, char* msg_data, size_t msg_size) {
     decoder_t* dcr = (decoder_t*) link->dcr_obj;
     if ( dcr ) {
-        dcr->range_ptr = wb_lidar_get_range_image(dcr->lidar);
-        dcr->range_size = wb_lidar_get_horizontal_resolution(dcr->lidar);
-        dcr->range_max = wb_lidar_get_max_range(dcr->lidar);
+        dcr->range_ptr = wb_lidar_get_range_image(dcr->tag_lidar);
+        dcr->range_size = wb_lidar_get_horizontal_resolution(dcr->tag_lidar);
+        dcr->range_max = wb_lidar_get_max_range(dcr->tag_lidar);
+
+        dcr->angle_min = 0.0;
+        dcr->angle_max = wb_lidar_get_fov(dcr->tag_lidar);
+        dcr->angle_increment = dcr->angle_max / wb_lidar_get_horizontal_resolution(dcr->tag_lidar);
         dcr->index = 0;
     }
     return UFR_OK;
@@ -324,7 +357,8 @@ int ufr_dcr_lidar_enter(link_t* link) {
     if ( dcr->index == 8 ) {
         return UFR_OK;
     }
-    return -1;
+
+    return ufr_error(link, -1, "Index (%d) is not a array", dcr->index);
 }
 
 static

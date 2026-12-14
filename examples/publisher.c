@@ -35,6 +35,20 @@
 #include <unistd.h>
 #include <pthread.h>
 
+struct timespec start, end;
+
+void time_begin() {
+    clock_gettime(CLOCK_MONOTONIC, &start);
+}
+
+void time_end() {
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    int64_t elapsed_ns = (end.tv_sec - start.tv_sec) * 1000000000LL + 
+            (end.tv_nsec - start.tv_nsec);
+
+    printf("Time: %ld nanoseconds\n", elapsed_ns);
+}
+
 // ============================================================================
 //  Main
 // ============================================================================
@@ -47,21 +61,23 @@ int main() {
     // link_t pub = ufr_publisher("@new ros2 @coder ros2:tf @frame teste1 @child aaa");
     // link_t pub = ufr_publisher("@new webots @topic cmd_vel");
 
-    link_t pub = ufr_publisher("@new mqtt @coder msgpack @topic teste");
+    // link_t* pub = ufr_publisher("@new mqtt @coder msgpack @topic teste @host 177.153.62.174");
+    // link_t* pub = ufr_publisher("@new ros2 @coder ros2:string @topic teste @log 5");
+    // link_t* pub = ufr_publisher("@new ros2 @coder ros2:twist @topic teste @log 5");
 
-    static char buffer[1024*100];
-    FILE* fd = fopen("sala76.jpg", "r");
-    const size_t nbytes = fread(buffer, 1, 1024*100, fd);
-    fclose(fd);
+
+    // ufr_stdout("@new ros2 @coder ros2:twist @topic cmd_vel @log 5");
+    // ufr_stdout("@new mqtt @coder msgpack @topic teste @host 177.153.62.174");
+    // ufr_stdout("@new posix:stdout @coder text @log 5 @host 177.153.62.174 @topic teste");
+    ufr_stdout("@new mqtt @host klaso.cc @topic teste2 @coder msgpack @log 5");
 
     // loop principal
-    // while( ufr_loop_ok() ) {
-        // ufr_put(&pub, "%d %d\n", 10, 2);
-        ufr_put_bin(&pub, "image/jpeg", buffer, nbytes);
-        // ufr_put(&pub, "%d\n", 1,2);
-        ufr_send(&pub);
-        // sleep(1);
-    // }
+    int i=0;
+    while( ufr_loop_ok() ) {
+        ufr_printf("x=%d y=%d theta=%d\n", 1, i++, 0);
+        sleep(1);
+    }
 
+    // fim
     return 0;
 }

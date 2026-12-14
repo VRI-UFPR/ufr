@@ -151,6 +151,16 @@ int ufr_set_state_ready(link_t* link) {
     return UFR_OK;
 }
 
+uint32_t ufr_hash_djb2(const char* str) {
+    int c;
+    uint32_t hash = 5381;
+    // Percorre cada caractere do texto
+    while ((c = *str++)) {
+        hash = ((hash << 5) + hash) + c; 
+    }
+    return hash;
+}
+
 // ============================================================================
 //  UFR RECV
 // ============================================================================
@@ -163,11 +173,19 @@ bool ufr_recv(link_t* link) {
     if ( link->log_level > 0 ) {
         if ( link->gtw_api == NULL ) {
             ufr_fatal(link, 1, "gtw_api is null");
+        } else if ( link->dcr_api == NULL ) {
+            ufr_fatal(link, 1, "dcr_api is null");
         } else if ( link->gtw_api->recv == NULL ) {
             ufr_fatal(link, 1, "gtw_api->recv is null");
+        } else if ( link->dcr_api->cmd_prepare == NULL ) {
+            ufr_fatal(link, 1, "dcr_api->cmd_prepare is null");
         }
     }
     
+    // Prepare decoder for new message
+    link->dcr_api->cmd_prepare(link);
+
+    // Wait until receive a message
     const int retval = link->gtw_api->recv(link);
     if ( retval < 0 ) {
         return false;
@@ -188,9 +206,15 @@ bool ufr_recv_async(link_t* link) {
             ufr_fatal(link, 1, "gtw_api is null");
         } else if ( link->gtw_api->recv_async == NULL ) {
             ufr_fatal(link, 1, "gtw_api->recv_async is null");
+        } else if ( link->dcr_api->cmd_prepare == NULL ) {
+            ufr_fatal(link, 1, "dcr_api->cmd_prepare is null");
         }
     }
 
+    // Prepare decoder for new message
+    link->dcr_api->cmd_prepare(link);
+
+    // Wait until receive a message
     return link->gtw_api->recv_async(link) == UFR_OK;
 }
 
@@ -201,12 +225,15 @@ bool ufr_send(link_t* link) {
     if ( link->log_level > 0 ) {
         if ( link->enc_api == NULL ) {
             ufr_fatal(link, 1, "gtw_api is null");
-        } else if ( link->enc_api->put_cmd == NULL ) {
-            ufr_fatal(link, 1, "enc_api->put_cmd is null");
+        } else if ( link->enc_api->cmd_send == NULL ) {
+            ufr_fatal(link, 1, "enc_api->cmd_send is null");
+        } else if ( link->enc_api->cmd_clear == NULL ) {
+            ufr_fatal(link, 1, "enc_api->cmd_clear is null");
         }
     }
 
-    int error = link->enc_api->put_cmd(link, '\n');
+    const int error = link->enc_api->cmd_send(link);
+    link->enc_api->cmd_clear(link);
     link->put_count = 0;
     return error == UFR_OK;
 }
@@ -286,7 +313,9 @@ size_t ufr_write(link_t* link, const char* buffer, size_t size) {
         }
 
         const size_t wrote = link->gtw_api->write(link, buffer, size);
+        link->sent = wrote;
         ufr_log(link, "sent %ld bytes", wrote);
+        
         return wrote;
 
     // No Debug
@@ -294,6 +323,16 @@ size_t ufr_write(link_t* link, const char* buffer, size_t size) {
     	return link->gtw_api->write(link, buffer, size);
     }
 }
+
+size_t ufr_gtw_write_u8(link_t* link, const uint8_t* buffer, size_t size) {
+    return ufr_write(link, (const char*) buffer, size);
+}
+
+size_t ufr_gtw_write_i8(link_t* link, const char* buffer, size_t size) {
+    return ufr_write(link, buffer, size);
+}
+
+
 
 bool ufr_accept(link_t* link) {
     if ( link->log_level > 0 ) {
@@ -439,7 +478,7 @@ void ufr_log_put(link_t* link, uint8_t level, const char* func_name, const char*
     va_list list;
     va_start(list, format);
     // adicionar depois : const char* name = ufr_api_name(link);
-    fprintf(stderr, "# info: %s: ", func_name);
+    fprintf(stderr, "# info-%x: %s: ", link->hash, func_name);
     vfprintf(stderr, format, list);
     fprintf(stderr, "\n");
     va_end(list);
@@ -454,7 +493,7 @@ int ufr_log_put_error(link_t* link, int error, const char* func_name, const char
 
     // show the debug
     if ( link->log_level > 0 ) {
-        fprintf(stderr, "\x1B[31m# erro: %s\033[0m: ", func_name);
+        fprintf(stderr, "\x1B[31m# erro-%x: %s\033[0m: ", link->hash, func_name);
         fprintf(stderr, "%s", &link->errstr[0]);
         fprintf(stderr, "\n");
     }
@@ -503,8 +542,8 @@ int ufr_new(link_t* link, int type, const char* format, ...) {
     return res;
 }
 
-link_t ufr_subscriber(const char* format, ...) {
-    link_t link;
+link_t* ufr_subscriber(const char* format, ...) {
+    link_t* link = malloc(sizeof(link_t));
 
     // load variable arguments to args
     ufr_args_t args;
@@ -514,15 +553,32 @@ link_t ufr_subscriber(const char* format, ...) {
     va_end(list);
 
     // Open link
-    ufr_subscriber_args(&link, &args);
+    ufr_subscriber_args(link, &args);
 
     // success
+    return link;
+}
+
+link_t* ufr_subscriber_env(const char* varname) {
+    const char* text = getenv(varname);
+    if ( text == NULL ) {
+        ufr_fatal(NULL, 1, "%s is not defined", varname);
+    }
+
+    const ufr_args_t args = {.text=text};
+    link_t* link = malloc(sizeof(link_t));
+    if ( link == NULL ) {
+        return NULL;
+    }
+
+    ufr_subscriber_args(link, &args);
     return link;
 }
 
 int ufr_subscriber_args(link_t* link, const ufr_args_t* args) {
     // Clean the link
     ufr_link_init(link, NULL);
+    link->hash = ufr_hash_djb2(args->text);
 
     // Prepare Gateway
     ufr_log(link, "preparing the Gateway");
@@ -585,8 +641,8 @@ int ufr_subscriber_args(link_t* link, const ufr_args_t* args) {
     return UFR_OK;
 }
 
-link_t ufr_publisher(const char* format, ...) {
-    link_t link;
+link_t* ufr_publisher(const char* format, ...) {
+    link_t* link = malloc(sizeof(link_t));
 
     // load variable arguments to args
     ufr_args_t args;
@@ -596,15 +652,32 @@ link_t ufr_publisher(const char* format, ...) {
     va_end(list);
 
     // open the link
-    ufr_publisher_args(&link, &args);
+    ufr_publisher_args(link, &args);
 
     // success
+    return link;
+}
+
+link_t* ufr_publisher_env(const char* varname) {
+    const char* text = getenv(varname);
+    if ( text == NULL ) {
+        ufr_fatal(NULL, 1, "%s is not defined", varname);
+    }
+
+    const ufr_args_t args = {.text=text};
+    link_t* link = malloc(sizeof(link_t));
+    if ( link == NULL ) {
+        return NULL;
+    }
+
+    ufr_publisher_args(link, &args);
     return link;
 }
 
 int ufr_publisher_args(link_t* link, const ufr_args_t* args) {
     // Clean the link
     ufr_link_init(link, NULL);
+    link->hash = ufr_hash_djb2(args->text);
 
     // Prepare Gateway
     int(*func_gtw_new)(link_t*,int,const ufr_args_t*) = ufr_args_getfunc(args, "gtw", "@new", NULL);
@@ -636,12 +709,16 @@ int ufr_publisher_args(link_t* link, const ufr_args_t* args) {
         if ( link->enc_api->init(link, args) != UFR_OK ) {
             ufr_fatal(link, 1, "erro5");
         }
+
     }
 
     // start
     if ( link->gtw_api->start(link, UFR_START_PUBLISHER, args) != UFR_OK ) {
         ufr_fatal(link, 1, "erro6");
     }
+
+    // Clear the first message
+    link->enc_api->cmd_clear(link);
 
     // success
     ufr_set_state_ready(link);
@@ -652,6 +729,7 @@ int ufr_publisher_args(link_t* link, const ufr_args_t* args) {
 int ufr_client_args(link_t* link, const ufr_args_t* args) {
     // Clean the link
     ufr_link_init(link, NULL);
+    link->hash = ufr_hash_djb2(args->text);
 
     // Prepare Gateway
     int(*func_gtw_new)(link_t*,int,const ufr_args_t*) = ufr_args_getfunc(args, "gtw", "@new", NULL);
@@ -711,8 +789,8 @@ int ufr_client_args(link_t* link, const ufr_args_t* args) {
     return UFR_OK;
 }
 
-link_t ufr_client(const char* format, ...) {
-    link_t link;
+link_t* ufr_client(const char* format, ...) {
+    link_t* link = malloc(sizeof(link_t));
 
     // load variable arguments to args
     ufr_args_t args;
@@ -721,7 +799,7 @@ link_t ufr_client(const char* format, ...) {
     ufr_args_load_from_va(&args, format, list);
     va_end(list);
 
-    ufr_client_args(&link, &args);
+    ufr_client_args(link, &args);
 
     // success
     return link;
@@ -730,6 +808,7 @@ link_t ufr_client(const char* format, ...) {
 int ufr_server_st_args(link_t* link, const ufr_args_t* args) {
     // Clean the link
     ufr_link_init(link, NULL);
+    link->hash = ufr_hash_djb2(args->text);
 
     // Prepare Gateway
     int(*func_gtw_new)(link_t*,int,const ufr_args_t*) = ufr_args_getfunc(args, "gtw", "@new", NULL);
@@ -790,8 +869,8 @@ int ufr_server_st_args(link_t* link, const ufr_args_t* args) {
     return UFR_OK;
 }
 
-link_t ufr_server_st(const char* format, ...) {
-    link_t link;
+link_t* ufr_server_st(const char* format, ...) {
+    link_t* link = malloc(sizeof(link_t));
 
     // load variable arguments to args
     ufr_args_t args;
@@ -800,7 +879,7 @@ link_t ufr_server_st(const char* format, ...) {
     ufr_args_load_from_va(&args, format, list);
     va_end(list);
 
-    ufr_server_st_args(&link, &args);
+    ufr_server_st_args(link, &args);
 
     // success
     return link;
@@ -819,70 +898,71 @@ void ufr_exit_if_error(link_t* link) {
 }
 
 
-
-
-/*
-int ufr_fprintf(link_t* stream, const char* format, ...) {
-    va_list args;
-    va_start(args, format); // Inicializa a lista de argumentos variádicos
-
-    const char *p = format;
-    int chars_written = 0;
-
-    while (*p != '\0') {
-        if (*p == '%') {
-            p++; // Avança para o caractere após o '%'
-            switch (*p) {
-                case 'd': { // Inteiro
-                    const int value = va_arg(args, int);
-                    
-                    break;
-                }
-                case 'f': { // Double
-                    const double value = va_arg(args, double);
-                    
-                    break;
-                }
-                case 's': { // String
-                    char* value = va_arg(args, char *);
-                    if (value == NULL) { // Trata caso de string nula
-                        fputs("(null)", stream);
-                        chars_written += strlen("(null)");
-                    } else {
-                        fputs(value, stream);
-                        chars_written += strlen(value);
-                    }
-                    break;
-                }
-                case '%': { // Literal '%'
-                    fputc('%', stream); // Escreve um '%' literal
-                    chars_written++;
-                    break;
-                }
-                default: { // Caractere de formato não reconhecido
-                    // Poderíamos imprimir o '%' e o caractere para depuração
-                    fputc('%', stream);
-                    fputc(*p, stream);
-                    chars_written += 2;
-                    break;
-                }
-            }
-        } else {
-            fputc(*p, stream); // Escreve o caractere literal
-            chars_written++;
+int ufr_enc_enter(link_t* link, int max_nitems) {
+    if ( link->log_level > 0 ) {
+        if ( link == NULL ) {
+            return ufr_error(link, -1, "link is null");
         }
-        p++; // Avança para o próximo caractere na string de formato
+        if ( link->enc_api == NULL ) {
+            return ufr_error(link, -1, "link->enc_api is null");
+        }
+        if ( link->enc_api->cmd_enter == NULL ) {
+            return ufr_error(link, -1, "link->enc_api->cmd_enter is null");
+        }
     }
 
-    va_end(args); // Finaliza a lista de argumentos variádicos
-    return chars_written; // Retorna o número de caracteres escritos
+    // call cmd_enter
+    return link->enc_api->cmd_enter(link, max_nitems);
 }
-*/
+
+int ufr_enc_leave(link_t* link) {
+    if ( link->log_level > 0 ) {
+        if ( link == NULL ) {
+            return ufr_error(link, -1, "link is null");
+        }
+        if ( link->enc_api == NULL ) {
+            return ufr_error(link, -1, "link->enc_api is null");
+        }
+        if ( link->enc_api->cmd_leave == NULL ) {
+            return ufr_error(link, -1, "link->enc_api->cmd_leave is null");
+        }
+    }
+
+    // call cmd_leave
+    return link->enc_api->cmd_leave(link);
+}
 
 
+int ufr_dcr_enter(link_t* link) {
+    if ( link->log_level > 0 ) {
+        if ( link == NULL ) {
+            return ufr_error(link, -1, "link is null");
+        }
+        if ( link->dcr_api == NULL ) {
+            return ufr_error(link, -1, "link->dcr_api is null");
+        }
+        if ( link->dcr_api->cmd_enter == NULL ) {
+            return ufr_error(link, -1, "link->dcr_api->cmd_enter is null");
+        }
+    }
 
-/**
- fazer funcoes ufr_print, ufr_fprintf
+    // call cmd_enter
+    return link->dcr_api->cmd_enter(link);
+}
 
+int ufr_dcr_leave(link_t* link) {
+    if ( link->log_level > 0 ) {
+        if ( link == NULL ) {
+            return ufr_error(link, -1, "link is null");
+        }
+        if ( link->dcr_api == NULL ) {
+            return ufr_error(link, -1, "link->dcr_api is null");
+        }
+        if ( link->dcr_api->cmd_leave == NULL ) {
+            return ufr_error(link, -1, "link->dcr_api->cmd_leave is null");
+        }
+    }
 
- */
+    // call cmd_leave
+    return link->dcr_api->cmd_leave(link);
+}

@@ -153,15 +153,25 @@ typedef struct {
     int (*recv_cb)(struct _link* link, char* msg_data, size_t msg_size);
     int (*recv_async_cb)(struct _link* link, char* msg_data, size_t msg_size);
 
-    // Get
+    // Get 8 bits
+    int (*get_u8)(struct _link* link, uint8_t* out, int max_nitems);
+    int (*get_i8)(struct _link* link, int8_t* out, int max_nitems);
+
+    // Get 16 bits
+    int (*get_u16)(struct _link* link, uint16_t* out, int max_nitems);
+    int (*get_i16)(struct _link* link, int16_t* out, int max_nitems);
+
+    // Get 32 bits
     int (*get_u32)(struct _link* link, uint32_t* out, int max_nitems);
     int (*get_i32)(struct _link* link, int32_t* out, int max_nitems);
     int (*get_f32)(struct _link* link, float* out, int max_nitems);
 
+    // Get 64 bits
     int (*get_u64)(struct _link* link, uint64_t* out, int max_nitems);
     int (*get_i64)(struct _link* link, int64_t* out, int max_nitems);
     int (*get_f64)(struct _link* link, double* out, int max_nitems);
 
+    // Get Array
     int (*get_raw)(struct _link* link, uint8_t* out, int max_nbytes);
     int (*get_str)(struct _link* link, char* out, int max_nbytes);
     int (*get_bin)(struct _link* link, char** out_mime, char** out_data, int* out_nbytes);
@@ -184,6 +194,8 @@ typedef struct {
     int (*cmd_enter)(struct _link* link);
     int (*cmd_leave)(struct _link* link);
     int (*cmd_next)(struct _link* link);
+
+    int (*cmd_prepare)(struct _link* link);   // prepara o decoder para receber uma nova mensagem
 } ufr_dcr_api_t;
 
 // ============================================================================
@@ -194,29 +206,38 @@ typedef struct {
     int  (*init)(struct _link* link, const ufr_args_t* args);
     void (*free)(struct _link* link);
 
-    // 32 bits
+    // 8 bits (Many Items)
+    int (*put_u8)(struct _link* link, const uint8_t* val, int nitems);
+    int (*put_i8)(struct _link* link, const int8_t* val, int nitems);
+
+    // 16 bits (Many Items)
+    int (*put_u16)(struct _link* link, const uint16_t* val, int nitems);
+    int (*put_i16)(struct _link* link, const int16_t* val, int nitems);
+
+    // 32 bits (Many Items)
     int (*put_u32)(struct _link* link, const uint32_t* val, int nitems);
     int (*put_i32)(struct _link* link, const int32_t* val, int nitems);
     int (*put_f32)(struct _link* link, const float* val, int nitems);
 
-    // 64 bits
+    // 64 bits (Many Items)
     int (*put_u64)(struct _link* link, const uint64_t* val, int nitems);
     int (*put_i64)(struct _link* link, const int64_t* val, int nitems);
     int (*put_f64)(struct _link* link, const double* val, int nitems);
 
-    // Single - 8 bits
-    int (*put_cmd)(struct _link* link, char cmd);
-    int (*put_str)(struct _link* link, const char* val);
-    int (*put_raw)(struct _link* link, const uint8_t* val, int nbytes);
+    // Single - 8 bits -- retorna UFR_OK
+    int (*put_str)(struct _link* link, const char* val);                    // renomeiar para put_one_str()
+    int (*put_raw)(struct _link* link, const uint8_t* val, int nbytes);     // talvez remover
     int (*put_bin)(struct _link* link, const char* mime, const char* data, int nbytes);
 
-    // Commands
+    // Commands (retorna UFR_OK ou erro)
     int (*cmd_enter)(struct _link* link, size_t max_nitems);
     int (*cmd_leave)(struct _link* link);
     int (*cmd_next)(struct _link* link);
     int (*cmd_clear)(struct _link* link);
     int (*cmd_send)(struct _link* link);
     int (*cmd_eof)(struct _link* link);
+    int (*cmd_seek_str)(struct _link* link, const char* name);
+
 } ufr_enc_api_t;
 
 // ============================================================================
@@ -240,11 +261,6 @@ typedef struct _link {
         int32_t dcr_obj_idx;
     };
 
-    // Decoder Stack
-    const ufr_dcr_api_t* dcr_api_s0;
-    void* dcr1_obj_s0;
-
-
     uint8_t type_started;
     uint8_t log_level;
     uint8_t status;
@@ -257,14 +273,59 @@ typedef struct _link {
         };
     };
 
+    uint32_t sent;                       // qtde de bytes enviados no ultimo envio
+    uint32_t hash;                       // guarda um hash gerado pelos parametros
     uint16_t put_count;
-    char errstr[172];
+    char errstr[180];
 } link_t;
+
+// Renomeia link_t para UFILE
+typedef link_t  UFILE;
+
 
 typedef struct {
     char const* name;
     ufr_args_t args;
 } ufr_node_t;
+
+
+// Para o parser do ufr_printf e ufr_scanf
+
+typedef enum {
+    EVENTO_RECV1,       // >
+    EVENTO_RECV2,       // >>
+    EVENTO_SEND,        // \n
+    EVENTO_SEEK,        // <NOME>=
+    EVENTO_VAR_SCALAR,  // variavel %d %f %...
+    EVENTO_VAR_ARRAY    // variavel %a
+} TipoEvento;
+
+typedef enum {
+    TIPO_NULO,     // 0
+    TIPO_C,        // 1  - %c
+    TIPO_U8,       // 2  - %hhu
+    TIPO_U16,      // 3  - %hu
+    TIPO_U32,      // 4  - %u
+    TIPO_U64,      // 5  - %lu
+    TIPO_I8,       // 6  - %hhd
+    TIPO_I16,      // 7  - %hd
+    TIPO_I32,      // 8  - %d
+    TIPO_I64,      // 9  - %ld
+    TIPO_F32,      // 10 - %f
+    TIPO_F64,      // 11 - %lf
+    TIPO_STR,      // 12 - %s
+    TIPO_BIN,      // 13 - %b
+} TipoVar;
+
+typedef struct {
+    TipoEvento tipo;
+    TipoVar    var;
+    int        tamanho[2];
+    int        max_tamanho[2];
+    char       nome[32];
+    uint8_t    qtde_tam;
+    uint8_t    qtde_max;
+} Evento;
 
 // ============================================================================
 //  Sem bloco ainda
@@ -282,6 +343,9 @@ const char* ufr_api_name(const link_t* link);
 // link_t ufr_accept(link_t* link);
 
 size_t ufr_write(link_t* link, const char* buffer, size_t size);
+size_t ufr_gtw_write_i8(link_t* link, const char* buffer, size_t size);
+size_t ufr_gtw_write_u8(link_t* link, const uint8_t* buffer, size_t size);
+
 size_t ufr_read(link_t* link, char* buffer, size_t maxsize);
 
 bool ufr_send(link_t* link);
@@ -310,13 +374,16 @@ void ufr_link_init(link_t* link, ufr_gtw_api_t* gtw_api);
 
 int ufr_new(link_t* link, int type, const char* format, ...);
 
-/**
+/**enc_obj
  * @brief Create a new publisher
  * 
  * @param text parameters for the publisher. Example "@new zmq:topic @coder msgpack"
  * @return link_t opened link
  */
-link_t ufr_publisher(const char* text, ...);
+link_t* ufr_publisher(const char* text, ...);
+
+link_t* ufr_publisher_env(const char* varname);
+
 int ufr_publisher_args(link_t* link, const ufr_args_t* args);
 
 /**
@@ -325,7 +392,10 @@ int ufr_publisher_args(link_t* link, const ufr_args_t* args);
  * @param text 
  * @return link_t 
  */
-link_t ufr_subscriber(const char* text, ...);
+link_t* ufr_subscriber(const char* text, ...);
+
+link_t* ufr_subscriber_env(const char* varname);
+
 int ufr_subscriber_args(link_t* link, const ufr_args_t* args);
 
 /**
@@ -339,7 +409,10 @@ int ufr_subscriber_args(link_t* link, const ufr_args_t* args);
  * 
  * @version 1.0
  */
-link_t ufr_client(const char* text, ...);
+link_t* ufr_client(const char* text, ...);
+
+// link_t* ufr_client_env(const char* varname);
+
 
 /**
  * @brief Create a link as client with ufr_args parameter
@@ -356,7 +429,7 @@ int ufr_client_args(link_t* link, const ufr_args_t* args);
  * @param text 
  * @return link_t 
  */
-link_t ufr_server(const char* text, ...);
+link_t* ufr_server(const char* text, ...);
 
 /**
  * @brief Create a new single thread server
@@ -364,7 +437,7 @@ link_t ufr_server(const char* text, ...);
  * @param text 
  * @return link_t 
  */
-link_t ufr_server_st(const char* text, ...);
+link_t* ufr_server_st(const char* text, ...);
 int ufr_server_st_args(link_t* link, const ufr_args_t* args);
 
 /**
@@ -373,7 +446,7 @@ int ufr_server_st_args(link_t* link, const ufr_args_t* args);
  * @param text 
  * @return link_t 
  */
-link_t ufr_server_mt(const char* text, ...);
+link_t* ufr_server_mt(const char* text, ...);
 
 // ============================================================================
 //  UFR CLOSE
@@ -444,6 +517,8 @@ int ufr_recv_sy3(link_t* link0, link_t* link1, link_t link2, int time_ms);
  */
 
 bool ufr_recv_async(link_t* link);
+inline bool ufr_recv_nb(link_t* link){return ufr_recv_async(link);}
+
 int ufr_recv_as(link_t* link);
 int ufr_recv_as1(link_t* link);
 int ufr_recv_as2(link_t* link0, link_t* link1, int time_ms);
@@ -518,14 +593,28 @@ uint32_t ufr_get_u32(link_t* link, uint32_t defval);
 int32_t  ufr_get_i32(link_t* link, int32_t defval);
 float    ufr_get_f32(link_t* link, float defval);
 
-// GET Vector - 64 bites
-// int ufr_get_pf32(link_t* link, float buffer[], int max_nitems);
-int ufr_get_af32(link_t* link, float buffer[], int max_items);
-
 // GET Scalar - 64 bites
 uint64_t ufr_get_u64(link_t* link, uint64_t defval);
 int64_t  ufr_get_i64(link_t* link, int64_t defval);
 double   ufr_get_f64(link_t* link, double defval);
+
+// GET Array - 8 bits
+int ufr_get_arr_u8(link_t* link, uint8_t buffer[], int max_items);
+int ufr_get_arr_i8(link_t* link, int8_t buffer[], int max_items);
+
+// GET Array - 16 bits
+int ufr_get_arr_u16(link_t* link, uint16_t buffer[], int max_items);
+int ufr_get_arr_i16(link_t* link, int16_t buffer[], int max_items);
+
+// GET Array - 32 bits
+int ufr_get_arr_u32(link_t* link, uint32_t buffer[], int max_items);
+int ufr_get_arr_i32(link_t* link, int32_t buffer[], int max_items);
+int ufr_get_arr_f32(link_t* link, float buffer[], int max_items);
+
+// GET Array - 64 bits
+int ufr_get_arr_u64(link_t* link, uint64_t buffer[], int max_items);
+int ufr_get_arr_i64(link_t* link, int64_t buffer[], int max_items);
+int ufr_get_arr_f64(link_t* link, double buffer[], int max_items);
 
 // Enter and Leave
 int ufr_get_enter(link_t* link);
@@ -581,7 +670,38 @@ int ufr_put_enter(link_t* link, int max_nitems);
 int ufr_put_leave(link_t* link);
 
 
-int ufr_put_af32(link_t* link, const float* array, int nitems);
+int ufr_put_arr_u8(link_t* link, const uint8_t array[], int nitems);
+int ufr_put_arr_i8(link_t* link, const int8_t array[], int nitems);
+
+int ufr_put_arr_u16(link_t* link, const uint16_t array[], int nitems);
+int ufr_put_arr_i16(link_t* link, const int16_t array[], int nitems);
+
+int ufr_put_arr_u32(link_t* link, const uint32_t array[], int nitems);
+int ufr_put_arr_i32(link_t* link, const int32_t array[], int nitems);
+int ufr_put_arr_f32(link_t* link, const float array[], int nitems);
+
+int ufr_put_arr_u64(link_t* link, const uint64_t array[], int nitems);
+int ufr_put_arr_i64(link_t* link, const int64_t array[], int nitems);
+int ufr_put_arr_f64(link_t* link, const double array[], int nitems);
+
+
+
+int ufr_printf(const char* format, ...);
+int ufr_scanf(const char* format, ...);
+
+int ufr_fprintf(UFILE* fd, const char* format, ...);
+int ufr_fscanf(UFILE* fd, const char* format, ...);
+
+
+int ufr_stdin(const char* format, ...);
+int ufr_stdin_env(const char* varname);
+
+int ufr_stdout(const char* format, ...);
+int ufr_stdout_env(const char* varname);
+
+
+bool ufr_parse_frase(const char* frase, int* inout_cursor, Evento* out_evento);
+
 
 
 // ============================================================================
@@ -635,6 +755,13 @@ void ufr_exit_if_error(link_t* link);
 int ufr_set_state_ready(link_t* link);
 
 
+int ufr_enc_enter(link_t* link, int max_nitems);
+int ufr_enc_leave(link_t* link);
+
+int ufr_dcr_enter(link_t* link);
+int ufr_dcr_leave(link_t* link);
+
+
 // ============================================================================
 //  UFR LOG
 // ============================================================================
@@ -646,6 +773,7 @@ void ufr_log_put_fatal(int error, const char* func_name, const char* format, ...
 #define ufr_warn(link, ...) ufr_log_put(link, 1, __func__, __VA_ARGS__)
 #define ufr_info(link, ...) ufr_log_put(link, 2, __func__, __VA_ARGS__)
 #define ufr_log(link, ...) ufr_log_put(link, 2, __func__, __VA_ARGS__)
+
 #define ufr_log_end(link, ...) ufr_log_put(link, 3, __func__, __VA_ARGS__)
 #define ufr_log_ini(link, ...) ufr_log_put(link, 4, __func__, __VA_ARGS__)
 #define ufr_log_error(link, error, ...) ufr_log_put_error(link, error, __func__, __VA_ARGS__);
@@ -671,6 +799,7 @@ void ufr_buffer_clear(ufr_buffer_t* buffer);
 void ufr_buffer_free(ufr_buffer_t* buffer);
 void ufr_buffer_put(ufr_buffer_t* buffer, const char* text, size_t size);
 void ufr_buffer_put_chr(ufr_buffer_t* buffer, char val);
+void ufr_buffer_put_char(ufr_buffer_t* buffer, char val);
 void ufr_buffer_put_u8_as_str(ufr_buffer_t* buffer, uint8_t val);
 void ufr_buffer_put_i8_as_str(ufr_buffer_t* buffer, int8_t val);
 void ufr_buffer_put_u32_as_str(ufr_buffer_t* buffer, uint32_t val);
@@ -679,19 +808,22 @@ void ufr_buffer_put_f32_as_str(ufr_buffer_t* buffer, float val);
 void ufr_buffer_put_str(ufr_buffer_t* buffer, const char* text);
 void ufr_buffer_check_size(ufr_buffer_t* buffer, size_t size);
 
+
+int ufr_gtw_memory_new(link_t* link, int type);
+
 // ============================================================================
 //  UFR META
 // ============================================================================
 
 // Meta on Item of Package
-const char* ufr_meta_item_mime(const link_t* link);
-int ufr_meta_item_nbytes(const link_t* link);
-int ufr_meta_item_nitems(const link_t* link);
+const char* ufr_meta_item_mime(link_t* link);
+int ufr_meta_item_nbytes(link_t* link);
+int ufr_meta_item_nitems(link_t* link);
 
 // Meta on Package
-const char* ufr_meta_pack_mime(const link_t* link);
-int ufr_meta_pack_nbytes(const link_t* link);
-int ufr_meta_pack_nitems(const link_t* link);
+const char* ufr_meta_pack_mime(link_t* link);
+int ufr_meta_pack_nbytes(link_t* link);
+int ufr_meta_pack_nitems(link_t* link);
 
 // const char* ufr_meta_pack_peername(const link_t* link);*
 
