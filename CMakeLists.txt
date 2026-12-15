@@ -161,7 +161,7 @@ endif(BUILD_TESTS)
 # 1. Adiciona suporte para gerar pacote DEB
 set(CPACK_GENERATOR "DEB")
 set(CPACK_PACKAGE_NAME "ufr")
-set(CPACK_PACKAGE_VERSION "0.7")
+set(CPACK_PACKAGE_VERSION "0.7.2")
 set(CPACK_PACKAGE_VENDOR "VRI - UFPR")
 set(CPACK_PACKAGE_CONTACT "felipebombardelli@gmail.com") # Mandatory for DEB
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Unified Framework for Robotics")

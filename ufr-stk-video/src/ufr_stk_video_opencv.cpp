@@ -108,6 +108,15 @@ int ufr_dcr_opencv_get_str(link_t* link, char* val, int /*maxlen*/) {
 }
 
 static
+int ufr_dcr_opencv_get_bin(link_t* link, char** out_mime, char** out_data, int* out_nbytes) {
+    Gateway* gtw = (Gateway*) link->gtw_obj;
+    *out_mime = (char*) "image/opencv";
+    *out_data = (char*) gtw->frame.data;
+    *out_nbytes = gtw->frame.rows * gtw->frame.cols;
+    return UFR_OK;
+}
+
+static
 int ufr_dcr_opencv_cmd_enter(link_t* /*link*/) {
     return UFR_OK;
 }
@@ -153,6 +162,11 @@ int ufr_dcr_opencv_cmd_next(link_t* link) {
 }
 
 static
+int ufr_dcr_opencv_cmd_prepare(link_t* /*link*/) {
+     return UFR_OK;
+}
+
+static
 ufr_dcr_api_t ufr_dcr_opencv_api = {
     .init = ufr_dcr_opencv_init,
     .free = ufr_dcr_opencv_free,
@@ -176,7 +190,7 @@ ufr_dcr_api_t ufr_dcr_opencv_api = {
 
     .get_raw = NULL,
     .get_str = ufr_dcr_opencv_get_str,
-    .get_bin = NULL,
+    .get_bin = ufr_dcr_opencv_get_bin,
     .get_ptr = NULL,
 
     .meta_get = NULL,
@@ -194,7 +208,7 @@ ufr_dcr_api_t ufr_dcr_opencv_api = {
     .cmd_enter = ufr_dcr_opencv_cmd_enter,
     .cmd_leave = ufr_dcr_opencv_cmd_leave,
     .cmd_next = ufr_dcr_opencv_cmd_next,
-    .cmd_prepare = NULL
+    .cmd_prepare = ufr_dcr_opencv_cmd_prepare
 };
 
 // ============================================================================
@@ -354,6 +368,7 @@ static
 const char* ufr_gtw_opencv_test_args(const link_t* /*link*/) {
     return "";
 }
+
 
 // ============================================================================
 //  Public

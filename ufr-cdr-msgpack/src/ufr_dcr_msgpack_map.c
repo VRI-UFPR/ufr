@@ -498,6 +498,38 @@ int ufr_dcr_msgpack_map_cmd_enter(link_t* link) {
 }
 
 static
+int ufr_dcr_msgpack_get_bin(link_t* link, char** out_mime, char** out_data, int* out_nbytes) {
+    ll_decoder_t* decoder = link->dcr_obj;
+    const int type = decoder->object.type;
+    if ( type == MSGPACK_OBJECT_POSITIVE_INTEGER ) {
+        // return (void*) &decoder->object.via.u64;
+    }
+    if ( type == MSGPACK_OBJECT_NEGATIVE_INTEGER ) {
+        // return (void*) &decoder->object.via.i64;
+    }
+    if ( type == MSGPACK_OBJECT_FLOAT32 ) {
+        // return (void*) &decoder->object.via.f64;
+    }
+    if ( type == MSGPACK_OBJECT_FLOAT64 ) {
+        // return (void*) &decoder->object.via.f64;
+    }
+    if ( type == MSGPACK_OBJECT_STR ) {
+        // return (void*) decoder->object.via.str.ptr;
+    }
+    if ( type == MSGPACK_OBJECT_BIN ) {
+        *out_mime = "opa";
+        *out_data = decoder->object.via.bin.ptr;
+        *out_nbytes = decoder->object.via.bin.size;
+        return UFR_OK;
+    }
+    if ( type == MSGPACK_OBJECT_ARRAY ) {
+        return -1;
+    }
+    return -1;
+}
+
+
+static
 int ufr_dcr_msgpack_map_cmd_leave(link_t* link) {
     return ufr_dcr_msgpack_cmd_leave(link);
 }
@@ -534,7 +566,7 @@ ufr_dcr_api_t ufr_dcr_msgpack_map_api = {
     // 8 bits
     .get_raw = ufr_dcr_msgpack_map_get_raw,
     .get_str = ufr_dcr_msgpack_map_get_str,
-    .get_bin = NULL,
+    .get_bin = ufr_dcr_msgpack_get_bin,
     .get_ptr = NULL,
 
 

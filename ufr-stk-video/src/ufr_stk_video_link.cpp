@@ -31,12 +31,12 @@ int ufr_dcr_link_init(link_t* link, const ufr_args_t* args) {
 }
 
 static
-void ufr_dcr_link_free(link_t* link) {
+void ufr_dcr_link_free(link_t* /*link*/) {
     
 }
 
 static
-int ufr_dcr_link_recv_cb(link_t* link, char* msg_data, size_t msg_size) {
+int ufr_dcr_link_recv_cb(link_t* link, char* /*msg_data*/, size_t /*msg_size*/) {
     link->dcr_obj_idx = 0;
     return 0;
 }
@@ -62,7 +62,7 @@ int ufr_dcr_link_get_bin(link_t* link, char** out_mime, char** out_data, int* ou
 }
 
 static
-int ufr_dcr_link_get_u32(link_t* link, uint32_t* val, int max_items) {
+int ufr_dcr_link_get_u32(link_t* link, uint32_t* val, int /*max_items*/) {
     GatewayLink* gtw = (GatewayLink*) link->gtw_obj;
     switch (link->dcr_obj_idx) {
         case 0: val[0] = gtw->frame.type();  break;
@@ -75,7 +75,7 @@ int ufr_dcr_link_get_u32(link_t* link, uint32_t* val, int max_items) {
 }
 
 static
-int ufr_dcr_link_get_i32(link_t* link, int32_t* val, int max_items) {
+int ufr_dcr_link_get_i32(link_t* link, int32_t* val, int /*max_items*/) {
     GatewayLink* gtw = (GatewayLink*) link->gtw_obj;
     switch (link->dcr_obj_idx) {
         case 0: val[0] = gtw->frame.type();  break;
@@ -88,23 +88,28 @@ int ufr_dcr_link_get_i32(link_t* link, int32_t* val, int max_items) {
 }
 
 static
-int ufr_dcr_link_get_f32(link_t* link, float* val, int max_items) {
+int ufr_dcr_link_get_f32(link_t* /*link*/, float* /*val*/, int /*max_items*/) {
     return UFR_OK;
 }
 
 static
-int ufr_dcr_link_get_str(link_t* link, char* val, int max_bytes) {
+int ufr_dcr_link_get_str(link_t* /*link*/, char* /*val*/, int /*max_bytes*/) {
     return UFR_OK;
 }
 
 static
-int ufr_dcr_link_enter(link_t* link) {
+int ufr_dcr_link_enter(link_t* /*link*/) {
     return UFR_OK;
 }
 
 static
-int ufr_dcr_link_leave(link_t* link) {
+int ufr_dcr_link_leave(link_t* /*link*/) {
     return UFR_OK;
+}
+
+static
+int ufr_dcr_opencv_cmd_prepare(link_t* /*link*/) {
+     return UFR_OK;
 }
 
 ufr_dcr_api_t ufr_dcr_link_api = {
@@ -113,6 +118,12 @@ ufr_dcr_api_t ufr_dcr_link_api = {
 
     .recv_cb = ufr_dcr_link_recv_cb,
     .recv_async_cb = ufr_dcr_link_recv_cb,
+
+    .get_u8 = NULL,
+    .get_i8 = NULL,
+
+    .get_u16 = NULL,
+    .get_i16 = NULL,
 
     .get_u32 = ufr_dcr_link_get_u32,
     .get_i32 = ufr_dcr_link_get_i32,
@@ -127,9 +138,22 @@ ufr_dcr_api_t ufr_dcr_link_api = {
     .get_bin = ufr_dcr_link_get_bin,
     .get_ptr = ufr_dcr_link_get_ptr,
 
+    .meta_get = NULL,
+    .meta_set = NULL,
+
+    .meta_item_type = NULL,
+    .meta_item_mime = NULL,
+    .meta_item_nbytes = NULL,
+    .meta_item_nitems = NULL,
+
+    .meta_pack_mime = NULL,
+    .meta_pack_nbytes = NULL,
+    .meta_pack_nitems = NULL,
+
     .cmd_enter = ufr_dcr_link_enter,
     .cmd_leave = ufr_dcr_link_leave,
-    .cmd_next = NULL
+    .cmd_next = NULL,
+    .cmd_prepare = ufr_dcr_opencv_cmd_prepare
 };
 
 
@@ -137,15 +161,15 @@ ufr_dcr_api_t ufr_dcr_link_api = {
 //  Gateway Link
 // ============================================================================
 
-int ufr_gtw_link_type(const link_t* link) {
+int ufr_gtw_link_type(const link_t* /*link*/) {
     return UFR_OK;
 }
 
-int ufr_gtw_link_state(const link_t* link) {
+int ufr_gtw_link_state(const link_t* /*link*/) {
     return UFR_OK;
 }
 
-size_t ufr_gtw_link_size(const link_t* link, int type) {
+size_t ufr_gtw_link_size(const link_t* /*link*/, int /*type*/) {
     return 0;
 }
 
@@ -156,7 +180,8 @@ int  ufr_gtw_link_boot(link_t* link, const ufr_args_t* args) {
     // printf("%s\n", link_text);
 
     char buffer[1024];
-    ufr_args_t sub_args = {.text=link_text};
+    ufr_args_t sub_args;
+    sub_args.text = link_text;
     std::string new_value = ufr_args_gets(&sub_args, buffer, "@new", "");
     if ( new_value == "" ) {
         gtw->protocol = PROTOCOL_BASIC;
@@ -190,20 +215,20 @@ int  ufr_gtw_link_start(link_t* link, int type, const ufr_args_t* args) {
     return 1;
 }
 
-void ufr_gtw_link_stop(link_t* link, int type) {
+void ufr_gtw_link_stop(link_t* /*link*/, int /*type*/) {
     // GatewayLink* gtw = (GatewayLink*) link->gtw_obj;
     // ufr_stop(&gtw->link);
 }
 
-int  ufr_gtw_link_copy(link_t* link, link_t* out) {
+int  ufr_gtw_link_copy(link_t* /*link*/, link_t* /*out*/) {
     return UFR_OK;
 }
 
-size_t ufr_gtw_link_read(link_t* link, char* buffer, size_t length) {
+size_t ufr_gtw_link_read(link_t* /*link*/, char* /*buffer*/, size_t /*length*/) {
     return 0;
 }
 
-size_t ufr_gtw_link_write(link_t* link, const char* buffer, size_t length) {
+size_t ufr_gtw_link_write(link_t* /*link*/, const char* /*buffer*/, size_t /*length*/) {
     return 0;
 }
 
@@ -301,16 +326,16 @@ int ufr_gtw_link_recv_async(link_t* link) {
     return UFR_OK;
 }
 
-int ufr_gtw_lin_send(link_t* link) {
+int ufr_gtw_lin_send(link_t* /*link*/) {
     return UFR_OK;
 }
 
-int ufr_gtw_link_accept(link_t* link, link_t* out_client) {
+int ufr_gtw_link_accept(link_t* /*link*/, link_t* /*out_client*/) {
     return UFR_OK;
 }
 
 // tests
-const char* ufr_gtw_link_test_args(const link_t* link) {
+const char* ufr_gtw_link_test_args(const link_t* /*link*/) {
     return "";
 }
 
@@ -342,6 +367,8 @@ ufr_gtw_api_t ufr_gtw_link_api = {
     .accept = ufr_gtw_link_accept,
 
     .test_args = ufr_gtw_link_test_args,
+    .ready = NULL,
+    .cmd_connect = NULL
 };
 
 }
